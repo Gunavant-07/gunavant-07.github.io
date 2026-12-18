@@ -13,12 +13,16 @@ const blue = new Color(token('blue')), cyan = new Color(token('cyan')), ice = ne
 const dot = token('ice');
 const palette = Array.from({length:100},(_,i)=>blue.clone().lerp(cyan,i/100).lerp(ice,(i/100)**3).getStyle());
 let t=0, last=0, x=0,y=0,tx=0,ty=0,frame=0,visible=true,paused=false;
-let steps, strands;
+const coarse = matchMedia('(pointer: coarse)');
+let steps, strands, starCount, interval, nextDraw=0;
+let touchUntil=0;
 const point = new Vector3();
 const matrix = new Matrix4(), rotation = new Euler();
 const stars = Array.from({length:175},(_,i)=>[Math.sin(i*344)*280, Math.cos(i*127)*266, .3+(i%7)*.11]);
 function resize(){
-  const small = compact.matches || low;
+  const small = compact.matches || coarse.matches || low;
+  interval = low ? 1000/20 : small ? 1000/30 : 0;
+  starCount = low ? 40 : small ? 75 : stars.length;
   steps = small ? 96 : 180;
   strands = small ? 9 : 18;
   canvas.width = canvas.height = Math.round(canvas.clientWidth*Math.min(devicePixelRatio,small?1.25:1.75));
@@ -51,7 +55,8 @@ function draw(){
   ctx.setTransform(s,0,0,s,300*s,300*s);
   ctx.clearRect(-300,-300,600,600);
   ctx.fillStyle=token('sky');
-  for(const [a,b,r] of stars){
+  for(let k=0;k<starCount;k++){
+    const [a,b,r]=stars[k];
     ctx.globalAlpha=.32+.24*Math.sin(t+a);
     ctx.beginPath();ctx.arc(a,b,r,0,Math.PI*2);ctx.fill();
   }
@@ -86,24 +91,42 @@ function draw(){
   orbit(-.53,1,true);orbit(.62,3,true);
 }
 function animate(now){
-  t+=Math.min(40,now-last)/1000;
+  frame=requestAnimationFrame(animate);
+  if(now+0.5<nextDraw)return;
+  // Keep cadence across displays with different refresh rates. Skip missed frames.
+  nextDraw=interval ? Math.max(nextDraw+interval,now+interval*.5) : now;
+  const dt=last ? Math.min(80,now-last) : 0;
   last=now;
-  x+=(tx-x)*.07;y+=(ty-y)*.07;
-  draw();frame=requestAnimationFrame(animate);
+  t+=dt/1000;
+  if(touchUntil && now>=touchUntil)resetPointer();
+  const ease=1-Math.exp(-dt/190);
+  x+=(tx-x)*ease;
+  y+=(ty-y)*ease;
+  draw();
 }
 function refresh(){
   cancelAnimationFrame(frame);
-  pause.hidden=reduced.matches || low || compact.matches;
+  last=nextDraw=0;
+  pause.hidden=reduced.matches;
   if(!visible || document.hidden)return;
-  if(pause.hidden || paused)draw();
+  if(reduced.matches || paused)draw();
   else frame=requestAnimationFrame(animate);
 }
-canvas.onpointermove=e=>{
+function aim(e){
+  if(paused || reduced.matches || !e.isPrimary)return;
   const r=canvas.getBoundingClientRect();
   tx=(e.clientX-r.left)/r.width-.5;
   ty=(e.clientY-r.top)/r.height-.5;
+  touchUntil=0;
+}
+function resetPointer(){tx=ty=touchUntil=0;}
+// Briefly hold the tilt on taps. Native scrolling and pinch zoom stay enabled.
+canvas.onpointerdown=canvas.onpointermove=aim;
+canvas.onpointerup=e=>{
+  if(e.pointerType==='touch')touchUntil=performance.now()+450;
 };
-canvas.onpointerleave=()=>{tx=ty=0};
+canvas.onpointerleave=e=>{if(e.pointerType!=='touch')resetPointer()};
+canvas.onpointercancel=resetPointer;
 pause.onclick=()=>{
   paused=!paused;
   pause.textContent=paused?'▷':'Ⅱ';
@@ -112,6 +135,8 @@ pause.onclick=()=>{
 };
 new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh()}).observe(canvas);
 new ResizeObserver(resize).observe(canvas);
+coarse.addEventListener('change',resize);
+compact.addEventListener('change',resize);
 reduced.addEventListener('change',refresh);
 document.addEventListener('visibilitychange',refresh);
 resize();

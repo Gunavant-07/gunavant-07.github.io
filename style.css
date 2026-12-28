@@ -119,7 +119,14 @@ details p{max-width:88ch;margin:15px 0}
 .event h4{color:var(--text);margin-bottom:10px}
 ul{margin:0;padding-left:20px}
 #credentials .card svg{color:var(--accent);width:32px;height:32px;margin-bottom:16px}
-#credentials h3{font-size:20px}
+#credentials h3{font-size:21px;line-height:1.24}
+#credentials .card{display:flex;flex-direction:column;align-items:flex-start}
+#credentials .card small{display:flex;align-items:center;gap:12px}
+#credentials small svg{margin-bottom:0}
+#credentials .card p{margin-bottom:18px}
+#credentials .card a{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line);color:var(--accent)}
+#credentials .card a span{font:600 13px Consolas,monospace}
+#credentials .card a:hover{text-decoration:underline;text-underline-offset:4px}
 #contact{background:linear-gradient(135deg,var(--night),var(--slate))}
 .email,.phone,footer a{display:flex;align-items:center;min-height:44px}
 .email{font-size:clamp(18px,2.2vw,30px);overflow-wrap:anywhere;margin-top:20px}
